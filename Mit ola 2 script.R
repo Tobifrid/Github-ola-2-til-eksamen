@@ -3,7 +3,9 @@
 # Skrevet i samme stil som OLA 3: pipe |>, dplyr og danske navne uden forkortelser.
 # Kør altid scriptet fra toppen. Opgave 4 bruger data, der hentes i opgave 2.
 # =====================================================================
-library(readr)
+library(jsonlite)
+source("data/API/hent_DST.R")
+source("data/API/hent_Eurostat.R")library(readr)
 newhomes_til_ola_2 <- read_csv("newhomes_til_ola_2.csv")   # boligdata fra Newhomes (bruges i opgave 1.3)
 View(newhomes_til_ola_2)
 
@@ -106,7 +108,7 @@ kategori_tabel <- data.frame(
   Antal_byer  = as.numeric(table(byer$bycat))
 )
 kategori_tabel
-
+#hej
 
 # =====================================================================
 # Opgave 1.3: Merge boligdata (OLA 1) med bycat
