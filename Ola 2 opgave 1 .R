@@ -1,24 +1,25 @@
+# =====================================================================
+# OLA 2 – Opgave 1: Boliger og DST
+# =====================================================================
+# Opgave 1 står for sig selv: den henter BY1 og Newhomes-data og bruger ikke de andre opgaver.
+
 library(readr)
-newhomes_til_ola_2 <- read_csv("newhomes_til_ola_2.csv")   # boligdata fra Newhomes (bruges i opgave 1.3)
+newhomes_til_ola_2 <- read_csv("newhomes_til_ola_2.csv")                         # boligdata fra Newhomes (bruges i opgave 1.3)
 
 
 library(dkstat)
 library(tidyverse)   # indeholder dplyr (filter, mutate, group_by ...), tidyr (pivot_wider) og ggplot2
 library(scales)      # label_number() til pæne tal på akserne
 
-# ---- Datafiler: hentes fra GitHub ned i projektmappen, hvis de ikke allerede ligger der ----
+# ---- Datafil: BY1 hentes fra GitHub ned i projektmappen, hvis den ikke allerede ligger der ----
 github_mappe <- "https://raw.githubusercontent.com/Tobifrid/Github-ola-2-til-eksamen/main/"   # mit eget repo
-datafiler    <- c("DST_BY1.csv", "Landekoder.csv", "00_vaelg_lande.R")
-for (fil in datafiler) {                                                               # loop: fil for fil
-  if (!file.exists(fil)) download.file(paste0(github_mappe, fil), destfile = fil, mode = "wb")   # hent kun, hvis filen mangler
-}
-file.exists(datafiler)
-# TRUE TRUE TRUE: alle 3 filer ligger nu i mappen
+if (!file.exists("DST_BY1.csv")) download.file(paste0(github_mappe, "DST_BY1.csv"), destfile = "DST_BY1.csv", mode = "wb")
+file.exists("DST_BY1.csv")
+# TRUE: filen ligger i mappen
 
-# ---- Hjælpefunktioner, som bruges flere steder ----
-
+# ---- Hjælpefunktioner ----
 # Laver et bynavn om til samme format i både boligdata og DST-data, fx "Sønderborg" -> "soenderborg"
-til_slug <- function(tekst) {
+lav_ensrettet_bynavn <- function(tekst) {
   tekst <- tolower(tekst)                  # små bogstaver
   tekst <- gsub("æ", "ae", tekst)
   tekst <- gsub("ø", "oe", tekst)
@@ -30,9 +31,6 @@ til_slug <- function(tekst) {
 # Laver et tal om til kroner med punktum som tusindtalsskilletegn, fx 44352 -> "44.352 kr."
 kroner <- function(tal) paste0(format(round(tal), big.mark = ".", decimal.mark = ",", trim = TRUE), " kr.")
 
-# Laver en dato om til et kvartal som tekst, fx 2020-04-01 -> "2020 K2"
-kvartal_tekst <- function(dato) paste0(format(dato, "%Y"), " K", (as.numeric(format(dato, "%m")) - 1) %/% 3 + 1)
-
 
 # =====================================================================
 # Opgave 1.1: Find en tabel med byer og indbyggertal
@@ -41,14 +39,14 @@ tabel_soegning <- dst_search(string = "befolkning", field = "text")   # søg i D
 nrow(tabel_soegning)
 # 133 tabeller
 
-# Søgningen kigger kun i titlen, så vi samler hver tabels variabelnavne til én tekst og søger i den
+# Søgningen kigger kun i titlen, så jeg samler hver tabels variabelnavne til én tekst og søger i den
 tabel_soegning$variabel_tekst <- sapply(tabel_soegning$variables, paste, collapse = ", ")
 
 tabeller_med_by <- tabel_soegning |>
   filter(grepl("by", variabel_tekst, ignore.case = TRUE)) |>   # kun tabeller, hvor en variabel indeholder "by"
   select(id, text, variabel_tekst)
 tabeller_med_by
-# BY1, BY2 og BY3 – vi vælger BY1, fordi den giver de rå indbyggertal pr. byområde
+# BY1, BY2 og BY3 – jeg vælger BY1, fordi den giver de rå indbyggertal pr. byområde
 
 by1_meta <- dst_meta(table = "BY1", lang = "da")   # hvilke variable og værdier har BY1?
 by1_meta$variables
@@ -56,7 +54,7 @@ by1_meta$variables
 
 
 # =====================================================================
-# Opgave 1.2: Kategorivariabel (bycat)
+# Opgave 1.2: Kategorivariabel (by_kategori)
 # =====================================================================
 # BY1 er hentet som CSV for 1. januar 2026 (alle byer, alle aldre og begge køn samlet)
 byer_raadata <- read.csv("DST_BY1.csv", stringsAsFactors = FALSE, encoding = "UTF-8")
@@ -72,7 +70,7 @@ byer_alle <- byer_raadata |>
 
 # Fjern de rækker, der ikke er rigtige byer
 byer <- byer_alle |>
-  filter(kode != "00001100",                    # hele Hovedstadsområdet (vi bruger kommunedelene i stedet)
+  filter(kode != "00001100",                    # hele Hovedstadsområdet (jeg bruger kommunedelene i stedet)
          bynummer != "99999",                   # landdistrikter
          bynummer != "99997",                   # uden fast bopæl
          bynummer != paste0("00", kommune))     # kommunetotaler
@@ -81,30 +79,30 @@ nrow(byer)
 
 # Byer med samme navn lægges sammen, og hver by får en kategori ud fra indbyggertallet
 byer <- byer |>
-  mutate(by_slug = til_slug(navn)) |>
-  group_by(by_slug) |>
+  mutate(bynavn_ensrettet = lav_ensrettet_bynavn(navn)) |>
+  group_by(bynavn_ensrettet) |>
   summarise(indbyggere = sum(value)) |>
-  mutate(bycat = cut(indbyggere,
-                     breaks = c(-Inf, 1000, 5000, 20000, 100000, Inf),   # grænserne mellem kategorierne
-                     labels = c("landsby", "lille by", "almindelig by", "større by", "storby"),
-                     right  = FALSE))                                    # right = FALSE: 1.000 hører til "lille by"
+  mutate(by_kategori = cut(indbyggere,
+                           breaks = c(-Inf, 1000, 5000, 20000, 100000, Inf),   # grænserne mellem kategorierne
+                           labels = c("landsby", "lille by", "almindelig by", "større by", "storby"),
+                           right  = FALSE))                                    # right = FALSE: 1.000 hører til "lille by"
 
-byer |> count(bycat)
+byer |> count(by_kategori)
 # landsby 983, lille by 378, almindelig by 95, større by 46, storby 5
 
-# Tabellen til rapporten: vores kategorier bygger på DST's egne størrelsesklasser
+# Tabellen til rapporten: mine kategorier bygger på DST's egne størrelsesklasser
 kategori_tabel <- data.frame(
   Kategori    = c("landsby", "lille by", "almindelig by", "større by", "storby"),
   Indbyggere  = c("under 1.000", "1.000 - 4.999", "5.000 - 19.999", "20.000 - 99.999", "100.000 eller flere"),
   DST_klasser = c("landdistrikt, 200-249, 250-499, 500-999", "1.000-1.999, 2.000-4.999",
                   "5.000-9.999, 10.000-19.999", "20.000-49.999, 50.000-99.999", "100.000-999.999"),
-  Antal_byer  = as.numeric(table(byer$bycat))
+  Antal_byer  = as.numeric(table(byer$by_kategori))
 )
 kategori_tabel
 
 
 # =====================================================================
-# Opgave 1.3: Merge boligdata (OLA 1) med bycat
+# Opgave 1.3: Merge boligdata (OLA 1) med by_kategori
 # =====================================================================
 # newhomes_til_ola_2 er indlæst øverst i scriptet. Den er rå tekst, fx pris = "3.200.000 kr.", kvm = "126 m²" og zip = "Vivild, 8961 Allingåbro"
 boliger <- newhomes_til_ola_2 |>
@@ -114,17 +112,17 @@ boliger <- newhomes_til_ola_2 |>
          kvm     = ifelse(grepl("^[0-9.]+ m", kvm), as.numeric(gsub("[^0-9]", "", kvm)), NA),   # kun rigtige m², fx "126 m²" -> 126
          postnr  = as.numeric(sub(".*([0-9]{4}) .*", "\\1", zip)),      # de 4 cifre i zip: "Vivild, 8961 Allingåbro" -> 8961
          by      = sub(".*[0-9]{4} ", "", zip),                          # teksten efter postnummeret: "Allingåbro"
-         kvmpris = pris / kvm,                                           # pris pr. kvadratmeter
-         by_slug = til_slug(by))                                         # samme format som DST-byerne, så de kan sættes sammen
+         kvadratmeterpris = pris / kvm,                                           # pris pr. kvadratmeter
+         bynavn_ensrettet = lav_ensrettet_bynavn(by))                                         # samme format som DST-byerne, så de kan sættes sammen
 nrow(boliger)
 # 11.339 boliger, når tomme rækker og dubletter er fjernet
 
-mean(boliger$by_slug %in% byer$by_slug)
+mean(boliger$bynavn_ensrettet %in% byer$bynavn_ensrettet)
 # kun ca. 74 % af boligerne matcher direkte på bynavn
 
 boliger |>
-  filter(!by_slug %in% byer$by_slug) |>   # de boliger, der ikke matcher
-  count(by_slug, sort = TRUE) |>
+  filter(!bynavn_ensrettet %in% byer$bynavn_ensrettet) |>   # de boliger, der ikke matcher
+  count(bynavn_ensrettet, sort = TRUE) |>
   head(15)
 # mange har et retningssuffiks (koebenhavn-s, aarhus-c) eller er bydele i Hovedstadsområdet (kastrup, valby, hellerup)
 
@@ -147,35 +145,35 @@ postnummer_til_kommunedel <- c(
 )
 
 # Håndlavede aliasser, hvor Newhomes' bynavn afviger fra DST's
-alias <- c("nykoebing-sj" = "nykoebing-s",
-           "risskov"      = "aarhus",
-           "hoejbjerg"    = "aarhus")
+bynavn_alias <- c("nykoebing-sj" = "nykoebing-s",
+                  "risskov"      = "aarhus",
+                  "hoejbjerg"    = "aarhus")
 
-# Vi matcher i fire trin. case_when() tager det første trin, der er TRUE
+# Jeg matcher i fire trin. case_when() tager det første trin, der er TRUE
 boliger <- boliger |>
-  mutate(postnummer_by = case_when(
+  mutate(by_ud_fra_postnummer = case_when(
     postnr >= 1000 & postnr <= 1799 ~ "koebenhavn",
     postnr >= 1800 & postnr <= 2000 ~ "frederiksberg",
     TRUE ~ unname(postnummer_til_kommunedel[as.character(postnr)])),   # resten slås op i listen ovenfor
-    uden_suffiks = sub("-[a-z]{1,3}$", "", by_slug),                       # "aarhus-c" og "randers-soe" bliver til "aarhus" og "randers"
-    match_slug = case_when(
-      by_slug %in% names(alias)      ~ unname(alias[by_slug]),   # 1) alias
-      !is.na(postnummer_by)          ~ postnummer_by,            # 2) postnummer i Hovedstadsområdet
-      by_slug %in% byer$by_slug      ~ by_slug,                  # 3) direkte match på bynavn
-      uden_suffiks %in% byer$by_slug ~ uden_suffiks,             # 4) uden retningssuffiks
+    bynavn_uden_endelse = sub("-[a-z]{1,3}$", "", bynavn_ensrettet),                       # "aarhus-c" og "randers-soe" bliver til "aarhus" og "randers"
+    bynavn_til_match = case_when(
+      bynavn_ensrettet %in% names(bynavn_alias)      ~ unname(bynavn_alias[bynavn_ensrettet]),   # 1) bynavn_alias
+      !is.na(by_ud_fra_postnummer)          ~ by_ud_fra_postnummer,            # 2) postnummer i Hovedstadsområdet
+      bynavn_ensrettet %in% byer$bynavn_ensrettet      ~ bynavn_ensrettet,                  # 3) direkte match på bynavn
+      bynavn_uden_endelse %in% byer$bynavn_ensrettet ~ bynavn_uden_endelse,             # 4) uden retningssuffiks
       TRUE                           ~ NA_character_))           # ellers intet match
 
 # left_join() = merge(all.x = TRUE): alle boliger beholdes, også dem uden match
-boliger_med_bycat <- boliger |>
-  left_join(byer |> select(by_slug, indbyggere, bycat), by = c("match_slug" = "by_slug"))
+boliger_med_by_kategori <- boliger |>
+  left_join(byer |> select(bynavn_ensrettet, indbyggere, by_kategori), by = c("bynavn_til_match" = "bynavn_ensrettet"))
 
-sum(!is.na(boliger_med_bycat$bycat))
-nrow(boliger_med_bycat)
-# 10.527 af 11.339 boliger (92,8 %) har fået en bycat
+sum(!is.na(boliger_med_by_kategori$by_kategori))
+nrow(boliger_med_by_kategori)
+# 10.527 af 11.339 boliger (92,8 %) har fået en by_kategori
 
-boliger_med_bycat |>
-  filter(is.na(bycat)) |>   # de boliger, der stadig ikke har en bycat
-  count(by_slug, sort = TRUE) |>
+boliger_med_by_kategori |>
+  filter(is.na(by_kategori)) |>   # de boliger, der stadig ikke har en by_kategori
+  count(bynavn_ensrettet, sort = TRUE) |>
   head(15)
 # lokale stednavne, som DST ikke opgør som byområder, fx alleroed, smoerum og egaa
 
@@ -183,44 +181,44 @@ boliger_med_bycat |>
 # =====================================================================
 # Opgave 1.4: Dataframe og plot
 # =====================================================================
-# De første 10 boliger med by, pris, kvadratmeterpris og bycat, sorteret efter by
-eksempel_boliger <- boliger_med_bycat |>
-  filter(!is.na(by), !is.na(bycat), !grepl("^[0-9]", by)) |>     # spring bynavne over, der starter med et tal
-  select(by, pris, kvmpris, bycat) |>
+# De første 10 boliger med by, pris, kvadratmeterpris og by_kategori, sorteret efter by
+eksempel_boliger <- boliger_med_by_kategori |>
+  filter(!is.na(by), !is.na(by_kategori), !grepl("^[0-9]", by)) |>     # spring bynavne over, der starter med et tal
+  select(by, pris, kvadratmeterpris, by_kategori) |>
   arrange(by) |>
   head(10) |>
   mutate(pris    = kroner(pris),
-         kvmpris = format(round(kvmpris), big.mark = ".", decimal.mark = ",", trim = TRUE))
+         kvadratmeterpris = format(round(kvadratmeterpris), big.mark = ".", decimal.mark = ",", trim = TRUE))
 eksempel_boliger
 
-# Kun boliger med både bycat og kvadratmeterpris
-boliger_til_plot <- boliger_med_bycat |>
-  filter(!is.na(bycat), !is.na(kvmpris))
+# Kun boliger med både by_kategori og kvadratmeterpris
+boliger_til_plot <- boliger_med_by_kategori |>
+  filter(!is.na(by_kategori), !is.na(kvadratmeterpris))
 
 # Gennemsnit og median pr. bytype
-pris_pr_bytype <- boliger_til_plot |>
-  group_by(bycat) |>
-  summarise(gennemsnit_kvmpris = mean(kvmpris),
-            median_kvmpris     = median(kvmpris),
+pris_pr_by_kategori <- boliger_til_plot |>
+  group_by(by_kategori) |>
+  summarise(gennemsnit_kvadratmeterpris = mean(kvadratmeterpris),
+            median_kvadratmeterpris     = median(kvadratmeterpris),
             antal              = n())
-pris_pr_bytype
+pris_pr_by_kategori
 # Gennemsnittet er højere for landsby end for lille by, fordi enkelte meget dyre boliger trækker det op.
-# Vi bruger derfor medianen, som er mere robust over for outliers.
+# Jeg bruger derfor medianen, som er mere robust over for outliers.
 
 # Hvor mange gange dyrere er en storby end en landsby?
-faktor <- pris_pr_bytype$median_kvmpris[pris_pr_bytype$bycat == "storby"] /
-  pris_pr_bytype$median_kvmpris[pris_pr_bytype$bycat == "landsby"]
-faktor
+storby_gange_landsby <- pris_pr_by_kategori$median_kvadratmeterpris[pris_pr_by_kategori$by_kategori == "storby"] /
+  pris_pr_by_kategori$median_kvadratmeterpris[pris_pr_by_kategori$by_kategori == "landsby"]
+storby_gange_landsby
 # ca. 3,8
 
-pris_pr_bytype |>
-  ggplot(aes(x = bycat, y = median_kvmpris, fill = bycat)) +
+pris_pr_by_kategori |>
+  ggplot(aes(x = by_kategori, y = median_kvadratmeterpris, fill = by_kategori)) +
   geom_col(width = 0.7) +
-  geom_text(aes(label = kroner(median_kvmpris)), vjust = -0.6, size = 4, fontface = "bold") +   # prisen over hver søjle
+  geom_text(aes(label = kroner(median_kvadratmeterpris)), vjust = -0.6, size = 4, fontface = "bold") +   # prisen over hver søjle
   scale_fill_brewer(palette = "Blues") +
   scale_y_continuous(labels = label_number(big.mark = ".", decimal.mark = ","),
                      expand = expansion(mult = c(0, 0.12))) +
-  labs(title    = paste0("Boliger i storbyer koster ca. ", format(round(faktor, 1), decimal.mark = ","),
+  labs(title    = paste0("Boliger i storbyer koster ca. ", format(round(storby_gange_landsby, 1), decimal.mark = ","),
                          " gange så meget pr. m² som i landsbyer"),
        subtitle = "Median kvadratmeterpris efter bytype. Landsby og lille by ligger på samme niveau.",
        x = NULL, y = "Median pris pr. m² (kr.)",
@@ -231,21 +229,21 @@ pris_pr_bytype |>
 
 # De 3 dyreste byer i hver bytype (kun byer med mindst 10 boliger)
 bynavne <- byer_alle |>
-  mutate(match_slug = til_slug(navn)) |>
-  distinct(match_slug, .keep_all = TRUE) |>   # ét navn pr. by
-  select(match_slug, By = navn)
+  mutate(bynavn_til_match = lav_ensrettet_bynavn(navn)) |>
+  distinct(bynavn_til_match, .keep_all = TRUE) |>   # ét navn pr. by
+  select(bynavn_til_match, By = navn)
 
-top3_pr_bytype <- boliger_til_plot |>
-  group_by(match_slug, bycat) |>
-  summarise(median_kvmpris = median(kvmpris), antal = n(), .groups = "drop") |>
+top3_pr_by_kategori <- boliger_til_plot |>
+  group_by(bynavn_til_match, by_kategori) |>
+  summarise(median_kvadratmeterpris = median(kvadratmeterpris), antal = n(), .groups = "drop") |>
   filter(antal >= 10) |>
-  left_join(bynavne, by = "match_slug") |>
-  group_by(bycat) |>
-  slice_max(median_kvmpris, n = 3, with_ties = FALSE) |>   # de 3 højeste i hver bytype
+  left_join(bynavne, by = "bynavn_til_match") |>
+  group_by(by_kategori) |>
+  slice_max(median_kvadratmeterpris, n = 3, with_ties = FALSE) |>   # de 3 højeste i hver bytype
   mutate(Rang = row_number()) |>
   ungroup() |>
-  transmute(Bytype = bycat, Rang, By,
-            `Median pris pr. m²` = kroner(median_kvmpris),
+  transmute(Bytype = by_kategori, Rang, By,
+            `Median pris pr. m²` = kroner(median_kvadratmeterpris),
             `Antal boliger`      = antal)
-top3_pr_bytype
+top3_pr_by_kategori
 # Storby: Frederiksberg (ca. 66.600 kr.), København (ca. 58.200 kr.) og Aarhus (ca. 41.900 kr.)
