@@ -108,7 +108,6 @@ kategori_tabel <- data.frame(
   Antal_byer  = as.numeric(table(byer$bycat))
 )
 kategori_tabel
-#hej
 
 # =====================================================================
 # Opgave 1.3: Merge boligdata (OLA 1) med bycat
