@@ -11,8 +11,8 @@ source("OLA 2 opgave 2.R", encoding = "UTF-8")              # kør opgave 2 før
 # =====================================================================
 coef(model_di)
 coef(model_dst)
-# DI: skæring 2,24 og hældning 0,19. DST: skæring 1,42 og hældning 0,16.
-# Hældningen 0,19 betyder: 1 point højere DI-FTI giver 0,19 procentpoint højere årlig realvækst.
+# DI: skæring 2,25 og hældning 0,18. DST: skæring 1,44 og hældning 0,15.
+# Hældningen 0,18 betyder: 1 point højere DI-FTI giver 0,18 procentpoint højere årlig realvækst.
 
 # Estimeret vækst: y-hat = skæring + hældning * x
 model_data <- model_data |>
@@ -43,10 +43,10 @@ model_data |>
   geom_point(colour = "steelblue") +
   geom_hline(yintercept = 0, linetype = "dashed") +
   facet_wrap(~ model) +                                                    # ét panel pr. model
-  labs(title    = "DI-modellens fejl er lidt mindre end DST-modellens (RSS 499 mod 590)",
+  labs(title    = "DI-modellens fejl er lidt mindre end DST-modellens (RSS 500 mod 592)",
        subtitle = "Residual (faktisk minus estimeret årlig realvækst) mod estimeret årlig realvækst",
        x = "Estimeret årlig realvækst (%)", y = "Residual (procentpoint)",
-       caption = "Kilde: Danmarks Statistik, tabel NKN1 og FORV1, 2000K1-2026K2") +
+       caption = paste0("Kilde: Danmarks Statistik, tabel NKN1 og FORV1, ", min(model_data$TID), "-", max(model_data$TID))) +
   theme_minimal()
 
 # Residualer over tid for begge modeller i samme graf
@@ -77,7 +77,7 @@ TSS     <- sum((model_data$aarlig_realvaekst - mean(model_data$aarlig_realvaekst
 RSS_di
 RSS_dst
 TSS
-# RSS_di 499,20, RSS_dst 590,25 og TSS 797,22.
+# RSS_di 499,64, RSS_dst 592,46 og TSS 796,03.
 # TSS er den samme for begge, fordi det er den samme vækst (y), der skal forklares.
 # Lavest RSS = bedst, fordi modellen så efterlader mindst uforklaret variation.
 

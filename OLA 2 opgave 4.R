@@ -80,7 +80,8 @@ forv1_fra_2000      <- forv1_kvartal |> filter(kvartal >= "2000K1")
 
 mean(f9_opgavens_periode$F9)
 summary(forv1_fra_2000$F9)[c(1, 3, 4, 6)]   # minimum, median, gennemsnit og maksimum
-# Til i dag: min -44,43, median -8,05, gennemsnit -10,84 og maks -0,03: aldrig positiv, selv i de bedste kvartaler.
+# Opgavens periode (2000K1-2023K3): gennemsnit -9,99.
+# Til i dag: min -44,43, median -8,00, gennemsnit -10,80 og maks -0,03: aldrig positiv, selv i de bedste kvartaler.
 # Nettotal = andel positive svar minus andel negative svar. Skalaen går fra -100 til +100.
 # Giver det analytisk mening? Nej, ikke som niveau: danskerne har jo købt fjernsyn og vaskemaskiner hele perioden.
 # Spørgsmålet er skævt, fordi "bedre at vente" er et let svar. Man skal se på udviklingen, ikke på niveauet.
@@ -222,7 +223,10 @@ forklaringsgrader <- data.frame(
 ) |>
   arrange(desc(DI_R2))
 forklaringsgrader
+# Højest: Information og kommunikation (DI 0,33 / DST 0,28), Boligudstyr (0,32 / 0,23) og Fødevarer (0,26 / 0,23).
+# El og varme, restauranter og undervisning: R2 næsten 0.
 sum(forklaringsgrader$DI_R2 > forklaringsgrader$DST_R2)          # i hvor mange grupper er DI bedst?
+# 13 af 15: DI-FTI er bedst, ligesom for det samlede forbrug i opgave 2
 
 forklaringsgrader |>
   pivot_longer(c(DST_R2, DI_R2), names_to = "Indikator", values_to = "R2") |>   # én række pr. gruppe og indikator
