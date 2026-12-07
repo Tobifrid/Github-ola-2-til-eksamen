@@ -115,7 +115,7 @@ kategori_tabel
 
 
 # =====================================================================
-# Opgave 1.3: Merge boligdata (OLA 1) med by_kategori
+# Opgave 1.3: Join boligdata (OLA 1) med by_kategori
 # =====================================================================
 # newhomes er rå tekst, fx pris = "3.200.000 kr.", kvm = "126 m²" og zip = "Vivild, 8961 Allingåbro"
 boliger <- newhomes_til_ola_2 |>
@@ -186,12 +186,12 @@ boliger$bynavn_til_match[mangler] <- boliger$bynavn_ensrettet[mangler]
 mangler <- is.na(boliger$bynavn_til_match) & boliger$bynavn_uden_endelse %in% byer$bynavn_ensrettet
 boliger$bynavn_til_match[mangler] <- boliger$bynavn_uden_endelse[mangler]
 
-# merge() med all.x = TRUE er en left join: alle boliger beholdes, også dem uden match (de får NA)
-boliger_med_by_kategori <- merge(boliger,
-                                 byer[, c("bynavn_ensrettet", "indbyggere", "by_kategori")],
-                                 by.x  = "bynavn_til_match",
-                                 by.y  = "bynavn_ensrettet",
-                                 all.x = TRUE)
+# left_join() beholder alle boliger, også dem uden match (de får NA i by_kategori)
+boliger_med_by_kategori <- boliger |>
+  left_join(byer |> select(bynavn_ensrettet,                    # bynavnet i DST-data
+                           indbyggere,
+                           by_kategori),
+            by = c("bynavn_til_match" = "bynavn_ensrettet"))     # boligens bynavn = byens bynavn
 
 nrow(boliger_med_by_kategori)                     # skal stadig være 11.339: ingen boliger er tabt eller fordoblet
 sum(!is.na(boliger_med_by_kategori$by_kategori))
